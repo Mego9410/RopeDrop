@@ -15,18 +15,17 @@ Built with Next.js 16 (App Router, server actions), Drizzle ORM on Neon Postgres
 | **Trip** | Travellers, flights (times entered in local time zones, live status optional), stays and their perks, tickets, transport, reservations, deadlines, budget (currency conversion, who paid), documents (kept offline), packing lists, memories and family members. |
 | **Deadlines** | "Work out booking windows" sets the dining-reservation, Lightning Lane, ESTA and online check-in dates from the trip's own data. Dates are in UK and Orlando time, and they update when the trip changes. A push reminder goes out the evening before each one. |
 
-Every table carries `household_id`, and every query filters by the signed-in user's household. Family members are invited by email and sign in with a magic link.
+Every table carries `household_id`, and every query filters by the signed-in user's household. Sign-in is Google through Neon Auth. Only the emails in `ALLOWED_EMAILS`, and family members invited from Trip, then Household, get in; anyone else sees an inline "not authorised" message.
 
 ## Deploy (Vercel + Neon)
 
 1. **Import the repo in Vercel:** New Project, then pick `RopeDrop`. Framework: Next.js (auto-detected).
-2. **Add Neon:** in the Vercel project, go to Storage, then Create Database, then Neon (Serverless Postgres). Connect it to the project. This sets `DATABASE_URL`.
+2. **Add Neon:** in the Vercel project, go to Storage, then Create Database, then Neon (Serverless Postgres), with Neon Auth turned on. Connect it to the project. This sets `DATABASE_URL` and `NEON_AUTH_BASE_URL`. In the Neon console, under Auth, add your production domain to the trusted domains.
 3. **Add Blob:** Storage, then Create, then Blob. Connect it. This sets `BLOB_READ_WRITE_TOKEN`.
 4. **Set the environment variables** (Settings → Environment Variables). See `.env.example` for all of them:
-   - `AUTH_SECRET`: `openssl rand -base64 32`
+   - `NEON_AUTH_COOKIE_SECRET`: `openssl rand -base64 48` (at least 32 characters)
    - `APP_URL`: your production URL, e.g. `https://rope-drop.vercel.app`
-   - `RESEND_API_KEY` and `EMAIL_FROM`: for sign-in emails ([resend.com](https://resend.com); verify your sending domain)
-   - `ALLOWED_EMAILS`: optional. Restricts who can create a new household.
+   - `ALLOWED_EMAILS`: the Google accounts that may sign in, comma separated
    - `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`: from `npx web-push generate-vapid-keys`
    - `CRON_SECRET`: any long random string. Vercel sends it to the reminder cron.
    - `AERODATABOX_API_KEY`: optional, for live flight status
@@ -37,7 +36,7 @@ Every table carries `household_id`, and every query filters by the signed-in use
    ```bash
    DATABASE_URL="postgres://…" npm run db:seed
    ```
-6. **Redeploy**, open the site, and sign in with your email.
+6. **Redeploy**, open the site, and sign in with Google.
 
 The reminder cron (`vercel.json`) runs daily at 18:00 UTC, which works on the Hobby plan.
 
@@ -50,13 +49,13 @@ npm install
 cp .env.example .env.local
 ```
 
-To work without Postgres, set `DATABASE_URL=pglite:./.pglite` in `.env.local`. PGlite then runs an embedded Postgres. Also set any `AUTH_SECRET`. Then:
+To work without Postgres, set `DATABASE_URL=pglite:./.pglite` in `.env.local`. PGlite then runs an embedded Postgres. Sign-in still needs `NEON_AUTH_BASE_URL` and `NEON_AUTH_COOKIE_SECRET` (`vercel env pull` fetches the first). Then:
 
 ```bash
 npm run db:migrate && npm run db:seed && npm run dev
 ```
 
-Without `RESEND_API_KEY`, the sign-in page shows the link instead of emailing it (development only). Without `BLOB_READ_WRITE_TOKEN`, uploads are stored inline (development only).
+Without `BLOB_READ_WRITE_TOKEN`, uploads are stored inline (development only).
 
 ```bash
 npm test        # time zones, deadline rules, credit ledger, ride eligibility

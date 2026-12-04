@@ -1,77 +1,60 @@
 import "server-only";
-import { SignJWT, jwtVerify } from "jose";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-
-const COOKIE = "rd_session";
-const SESSION_DAYS = 90;
-
-function key() {
-  const s = process.env.AUTH_SECRET;
-  if (!s || s.length < 16) throw new Error("AUTH_SECRET must be set to a long random string");
-  return new TextEncoder().encode(s);
-}
+import { count, eq } from "drizzle-orm";
+import { getDb, schema } from "@/db";
+import { neonAuth } from "@/lib/neon-auth";
 
 export type Session = { userId: string; householdId: string; email: string };
 
-export async function signLinkToken(email: string) {
-  return new SignJWT({ email, purpose: "login" }).setProtectedHeader({ alg: "HS256" }).setIssuedAt().setExpirationTime("20m").sign(key());
-}
+/** Why a signed-in Neon Auth user has no Rope Drop session. */
+export type Refusal = "unverified" | "closed";
 
-export async function verifyLinkToken(token: string): Promise<string | null> {
-  try {
-    const { payload } = await jwtVerify(token, key());
-    return payload.purpose === "login" && typeof payload.email === "string" ? payload.email : null;
-  } catch { return null; }
-}
+const allowedEmails = () => (process.env.ALLOWED_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
 
-export async function startSession(s: Session) {
-  const jwt = await new SignJWT({ ...s }).setProtectedHeader({ alg: "HS256" }).setIssuedAt().setExpirationTime(`${SESSION_DAYS}d`).sign(key());
-  (await cookies()).set(COOKIE, jwt, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: SESSION_DAYS * 86400 });
-}
+/**
+ * Maps the Neon Auth user to a Rope Drop user and household.
+ * - An app_user with this email (created by a family invite or an earlier sign-in) is used as is.
+ * - Otherwise, an email in ALLOWED_EMAILS joins the household of another allowed email, or starts one.
+ * - With ALLOWED_EMAILS empty, only the very first user may start a household. Everyone else needs an invite.
+ */
+const resolve = cache(async (): Promise<{ session: Session | null; refusal?: Refusal; email?: string }> => {
+  let data;
+  try { ({ data } = await neonAuth().getSession()); } catch { return { session: null }; }
+  const user = data?.user;
+  if (!user?.email) return { session: null };
+  const email = user.email.trim().toLowerCase();
+  if (!user.emailVerified) return { session: null, refusal: "unverified", email };
 
-export async function endSession() {
-  (await cookies()).delete(COOKIE);
-}
-
-export const getSession = cache(async (): Promise<Session | null> => {
-  const c = (await cookies()).get(COOKIE)?.value;
-  if (!c) return null;
-  try {
-    const { payload } = await jwtVerify(c, key());
-    if (typeof payload.userId !== "string" || typeof payload.householdId !== "string") return null;
-    return { userId: payload.userId, householdId: payload.householdId, email: String(payload.email) };
-  } catch { return null; }
+  const db = await getDb();
+  let [me] = await db.select().from(schema.appUser).where(eq(schema.appUser.email, email));
+  if (!me) {
+    const allowed = allowedEmails();
+    let householdId: string | undefined;
+    if (allowed.length) {
+      if (!allowed.includes(email)) return { session: null, refusal: "closed", email };
+      const others = await db.select().from(schema.appUser);
+      householdId = others.find((u) => allowed.includes(u.email.toLowerCase()))?.householdId;
+    } else {
+      const [{ n }] = await db.select({ n: count() }).from(schema.household);
+      if (n > 0) return { session: null, refusal: "closed", email };
+    }
+    if (!householdId) {
+      const [h] = await db.insert(schema.household).values({ name: `${(user.name || email.split("@")[0]).split(" ")[0]}'s family` }).returning();
+      householdId = h.id;
+    }
+    [me] = await db.insert(schema.appUser).values({ householdId, email, name: user.name || null }).returning();
+  } else if (!me.name && user.name) {
+    await db.update(schema.appUser).set({ name: user.name }).where(eq(schema.appUser.id, me.id));
+  }
+  return { session: { userId: me.id, householdId: me.householdId, email } };
 });
+
+export const getSession = async () => (await resolve()).session;
+export const getSignInState = resolve;
 
 export async function requireSession(): Promise<Session> {
   const s = await getSession();
   if (!s) redirect("/login");
   return s;
-}
-
-export async function sendLoginEmail(email: string, url: string): Promise<"sent" | "shown"> {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) {
-    if (process.env.NODE_ENV === "production") throw new Error("Email is not configured (RESEND_API_KEY)");
-    return "shown";
-  }
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from: process.env.EMAIL_FROM ?? "Rope Drop <onboarding@resend.dev>",
-      to: email,
-      subject: "Your Rope Drop sign-in link",
-      text: `Tap to sign in to Rope Drop:\n\n${url}\n\nThe link works for 20 minutes. If you didn't ask for it, ignore this email.`,
-      html: `<div style="font-family:system-ui,sans-serif;background:#FBF6EC;padding:24px;color:#1B2340"><h1 style="font-family:Georgia,serif;color:#232B5C">Rope Drop</h1><p>Tap to sign in. The link works for 20 minutes.</p><p><a href="${url}" style="display:inline-block;background:#232B5C;color:#FBF6EC;padding:12px 24px;border-radius:999px;text-decoration:none;font-weight:700">Sign in</a></p><p style="color:#4A5273;font-size:13px">If you didn't ask for this, ignore this email.</p></div>`,
-    }),
-  });
-  if (!res.ok) throw new Error(`Email failed: ${res.status}`);
-  return "sent";
-}
-
-export function appUrl() {
-  return process.env.APP_URL ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
 }

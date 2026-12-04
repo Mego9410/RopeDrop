@@ -12,6 +12,12 @@ export function loadEnv() {
   }
 }
 
+/** Split a SQL file into statements. Drops -- comments first (none of ours contain -- inside strings). */
+export function statements(sqlText) {
+  return sqlText.split("\n").map((l) => l.replace(/--.*$/, "")).join("\n")
+    .split(";").map((s) => s.trim()).filter(Boolean);
+}
+
 export async function connect() {
   loadEnv();
   const url = process.env.DATABASE_URL;
@@ -20,9 +26,18 @@ export async function connect() {
     const { PGlite } = await import("@electric-sql/pglite");
     const { pgcrypto } = await import("@electric-sql/pglite/contrib/pgcrypto");
     const db = new PGlite(url.slice("pglite:".length), { extensions: { pgcrypto } });
-    return { exec: (s) => db.exec(s), query: (s, p) => db.query(s, p), end: () => db.close() };
+    return {
+      query: (s, p) => db.query(s, p),
+      transaction: (stmts) => db.transaction(async (tx) => { for (const s of stmts) await tx.query(s); }),
+      end: () => db.close(),
+    };
   }
-  const { Pool } = await import("@neondatabase/serverless");
-  const pool = new Pool({ connectionString: url });
-  return { exec: (s) => pool.query(s), query: (s, p) => pool.query(s, p), end: () => pool.end() };
+  // Neon over HTTPS: works anywhere fetch works, including behind proxies.
+  const { neon } = await import("@neondatabase/serverless");
+  const sql = neon(url, { fullResults: true });
+  return {
+    query: (s, p) => sql.query(s, p ?? []),
+    transaction: (stmts) => sql.transaction(stmts.map((s) => sql.query(s))),
+    end: async () => {},
+  };
 }

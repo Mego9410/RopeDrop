@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { endSession } from "@/lib/auth";
+import { neonAuth } from "@/lib/neon-auth";
 
 export async function POST(req: NextRequest) {
-  await endSession();
+  try { await neonAuth().signOut(); } catch { /* already signed out */ }
   return NextResponse.redirect(new URL("/login", req.url), 303);
 }
