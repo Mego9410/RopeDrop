@@ -1,12 +1,10 @@
-# Rope Drop asset pack
+# Rope Drop design, version 4
 
-Everything a developer needs alongside the handoff document.
+The full specification is `docs/DESIGN.md`; product rules are in `docs/HANDOFF.md`.
 
-- `logo/` - logo mark (dark and light versions) and the 1024 app icon master, SVG
-- `icons/` - 12 custom 24px stroke icons, SVG. Set stroke to currentColor when inlining.
-- `tokens.css` - design tokens as CSS variables
-- `tokens.json` - the same tokens as data
-- `schema.sql` - reference Postgres schema for Neon
+- `tokens.css`, `tokens.json`, `tailwind.preset.ts` - version 4 tokens (paper, ink, cherry, gold, park inks)
+- `screens/` - reference screens (Setup, Today before and during the trip, Trip, Park day, Dining). Open at 390px wide; images load from `../../assets/illustrations/`. Sample data only.
+- `schema.sql` - reference Postgres schema (same as `docs/schema.sql`)
+- `logo/`, `icons/` - earlier versions, superseded by `assets/logo/` and `assets/icons/`
 
-All artwork is original to this project. No Disney logos, characters or imagery are included; photos in the app are the family's own.
-Fonts: Fraunces and DM Sans (Google Fonts, open licence). General UI icons: Lucide.
+Scenes in `assets/illustrations/` are original paintings made for this project. No Disney logos, characters or park imagery. Fonts: DM Serif Display and Figtree (Google Fonts, open licence).
