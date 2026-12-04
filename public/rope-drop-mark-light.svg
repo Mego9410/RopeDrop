@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Rope Drop">
-<path d="M64 20v12M35 32l7 9M93 32l-7 9M18 58l10 4M110 58l-10 4" stroke="#F2B544" stroke-width="5" stroke-linecap="round"/>
-<circle cx="64" cy="82" r="27" fill="#F2B544"/>
-<path d="M24 74q40 34 80 0V128H24z" fill="#FBF6EC"/>
-<path d="M24 74q40 34 80 0" fill="none" stroke="#232B5C" stroke-width="6" stroke-linecap="round"/>
-<path d="M24 64v42M104 64v42" stroke="#232B5C" stroke-width="7" stroke-linecap="round"/>
-</svg>

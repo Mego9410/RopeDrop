@@ -23,7 +23,7 @@ function Input({ f, row, travellers, attractions }: { f: FieldDef; row?: Record<
   if (f.type === "checkbox") {
     return (
       <label className={`flex items-center gap-3 min-h-11 ${f.half ? "" : "col-span-2"}`}>
-        <input type="checkbox" name={f.name} defaultChecked={row ? !!row[f.name] : !!f.default} className="size-5 accent-[var(--twilight)]" />
+        <input type="checkbox" name={f.name} defaultChecked={row ? !!row[f.name] : !!f.default} className="size-5 accent-[var(--ink)]" />
         <span className="t-label">{f.label}</span>
       </label>
     );

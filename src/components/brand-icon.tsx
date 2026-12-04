@@ -1,4 +1,4 @@
-// Generated from design/icons/*.svg. Custom 24px stroke icons; stroke follows currentColor.
+// Generated from assets/icons/*.svg. Custom 24px stroke icons; stroke follows currentColor.
 import type { SVGProps } from "react";
 
 const paths: Record<string, string> = {

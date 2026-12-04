@@ -1,10 +1,10 @@
 export const PARKS = [
-  { id: "mk", name: "Magic Kingdom", short: "MK", color: "var(--park-mk)" },
-  { id: "epcot", name: "EPCOT", short: "EPCOT", color: "var(--park-epcot)" },
-  { id: "studios", name: "Hollywood Studios", short: "HS", color: "var(--coral)" },
-  { id: "ak", name: "Animal Kingdom", short: "AK", color: "var(--jungle)" },
-  { id: "springs", name: "Disney Springs", short: "Springs", color: "var(--lagoon)" },
-  { id: "rest", name: "Rest or travel day", short: "Rest", color: "var(--gold-700)" },
+  { id: "mk", name: "Magic Kingdom", short: "MK", color: "var(--mk)" },
+  { id: "epcot", name: "EPCOT", short: "EPCOT", color: "var(--epcot)" },
+  { id: "studios", name: "Hollywood Studios", short: "HS", color: "var(--studios)" },
+  { id: "ak", name: "Animal Kingdom", short: "AK", color: "var(--ak)" },
+  { id: "springs", name: "Disney Springs", short: "Springs", color: "var(--springs)" },
+  { id: "rest", name: "Rest or travel day", short: "Rest", color: "var(--rest)" },
 ] as const;
 export type ParkId = (typeof PARKS)[number]["id"];
 export const parkById = (id: string | null | undefined) => PARKS.find((p) => p.id === id);
